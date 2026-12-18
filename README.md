@@ -9,7 +9,7 @@ Tạo video bài học hoạt hình 2D tự động bằng Gemini. Con người 
    ↓  gemini-3.8-flash            viết kịch bản (nhân vật, lời thoại, cảm xúc, cách đọc số)
 👤 DUYỆT KỊCH BẢN                 sửa trực tiếp hoặc góp ý để AI sửa đúng chỗ (chọn câu, xem câu đã đổi, hoàn tác)
    ↓  gemini-3.8-flash            dàn dựng cảnh: nền, cỡ cảnh, camera, dáng diễn, phản ứng, nhãn/đếm, hiệu ứng âm thanh
-   ↓  gemini-3.1-flash-lite-image vẽ nhân vật (Nano Banana 2 Lite, 1K) (4 dáng × 2 khẩu hình + chớp mắt) + bối cảnh và biến thể cùng nơi
+   ↓  gemini-nano-banana-3        vẽ nhân vật (Nano Banana 3, 2K: dáng tay, khẩu hình, chớp mắt, biểu cảm) + bối cảnh và biến thể cùng nơi
                                   (AI tự kiểm tra số lượng đồ vật), lưu thư viện
    ↓  gemini-3.8-flash (vision)   định vị vật thể và từng vật cần đếm trong nền
    ↓  gemini-3.8-flash-tts        mỗi nhân vật đọc liền các câu của mình, giọng Bắc cố định, cắt theo khoảng lặng,
@@ -39,7 +39,7 @@ chưa có thì **đồng thời** dùng Gemini API key phụ (chế độ hybrid
 |---|---|
 | `GEMINI_PROVIDER` | `agent-platform` (`developer-api` = đường cũ bằng API key, giữ để rollback) |
 | `GOOGLE_CLOUD_PROJECT` | project chứa quyền và tính tiền, phải trùng `project_id` trong file khoá |
-| `GOOGLE_CLOUD_LOCATION` | `global` (Nano Banana 2 Lite, Gemini 3.8, TTS đều có ở `global`) |
+| `GOOGLE_CLOUD_LOCATION` | `global` (Nano Banana 3, Gemini 3.8, TTS đều có ở `global`) |
 | `GEMINI_KEY_FILE` | Docker Compose: đường dẫn file khoá JSON **trên máy, ngoài thư mục mã nguồn**; được gắn chỉ đọc vào `/run/secrets` |
 | `GOOGLE_APPLICATION_CREDENTIALS` | chạy trực tiếp bằng Node (`pnpm dev:*`): đường dẫn file khoá |
 
@@ -48,9 +48,10 @@ Service account cần đúng một role **Agent Platform User** (`roles/aiplatfo
 hiện project, vùng, service account và model vẽ ảnh đang dùng. Không commit file khoá, không bake vào image.
 
 Khác biệt so với Developer API (đã đo khi chuyển):
-- **Hai model vẽ**: hình minh hoạ dùng **Nano Banana 2 Lite** (`gemini-3.1-flash-lite-image`, chỉ 1K, ~0,034 USD/ảnh); nhân vật
-  và bối cảnh (vẽ một lần, dùng lại nhiều bài) dùng **Nano Banana 2** (`gemini-3.1-flash-image`, 2K, ~0,10 USD/ảnh) cho nét và
-  màu đẹp hơn. Đổi bằng `GEMINI_IMAGE_MODEL` / `GEMINI_IMAGE_HQ_MODEL`; model Lite tự hạ yêu cầu 2K xuống 1K.
+- **Model vẽ**: mọi ảnh dùng **Nano Banana 3** (`gemini-nano-banana-3`, đã kiểm tra chạy trên Agent Platform vùng `global`,
+  cả vẽ mới lẫn sửa ảnh giữ nguyên nhân vật). Hình minh hoạ vẽ 1K (~0,034 USD/ảnh); nhân vật và bối cảnh (vẽ một lần, dùng
+  lại nhiều bài) vẽ 2K (~0,056 USD/ảnh gồm token suy luận). Đổi bằng `GEMINI_IMAGE_MODEL`; `GEMINI_IMAGE_HQ_MODEL` chỉ đặt
+  khi muốn tách riêng model cho nhân vật, bối cảnh.
 - **Lyria 3.x chưa có** trên Agent Platform: nhạc nền gọi `lyria-3.5` bằng **API key phụ**; không có key (hoặc lỗi) thì dùng
   `lyria-002` trên Agent Platform (WAV 32,8 giây, video phát lặp).
 - **Không có Files API**: AI kiểm tra video gửi thẳng dữ liệu video trong request (đã thử video 46 MB).
@@ -160,7 +161,7 @@ Chỉ admin xem được: `GET /api/lessons/{id}/usage`, `GET /api/usage`, `GET 
 Để tự tính tiền, khai báo giá (USD / 1 triệu token) trong `.env`:
 
 ```bash
-GEMINI_PRICING={"gemini-3.8-flash":{"input":0.5,"input_audio":1,"output":3},"gemini-3.8-flash-tts":{"input":0.5,"output_audio":10},"gemini-3.1-flash-lite-image":{"input":0.25,"output_image":30},"gemini-3.1-flash-image":{"input":0.5,"output_image":60},"lyria-3.5":{"request":0.08},"lyria-002":{"request":0.06}}
+GEMINI_PRICING={"gemini-3.8-flash":{"input":0.5,"input_audio":1,"output":3},"gemini-3.8-flash-tts":{"input":0.5,"output_audio":10},"gemini-nano-banana-3":{"input":1.5,"output":7.5,"output_image":30},"lyria-3.5":{"request":0.08},"lyria-002":{"request":0.06}}
 ```
 
 (số trên chỉ là ví dụ định dạng — lấy giá thật trong bảng giá Gemini API). Khoá theo loại: `input_text/input_image/input_audio/input_video`,

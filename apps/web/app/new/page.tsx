@@ -476,8 +476,8 @@ export default function NewLessonPage() {
               {busy ? <span className="spinner" /> : null} Tạo kịch bản bằng AI
             </button>
             <p className="muted small" style={{ marginBottom: 0 }}>
-              Mỗi nhân vật vẽ mới tốn khoảng 11 ảnh chất lượng cao (~$1.1), mỗi bối cảnh mới 1–3
-              ảnh (~$0.1–0.3). Dùng lại từ thư viện thì không tốn chi phí vẽ.
+              Mỗi nhân vật vẽ mới tốn khoảng 11 ảnh 2K (~$0.6), mỗi bối cảnh mới 1–3
+              ảnh (~$0.06–0.2). Dùng lại từ thư viện thì không tốn chi phí vẽ.
             </p>
           </div>
         </aside>

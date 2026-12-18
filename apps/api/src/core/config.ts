@@ -51,7 +51,7 @@ export const config = {
      */
     const provider = (process.env.GEMINI_PROVIDER ??
       (process.env.GOOGLE_CLOUD_PROJECT ? 'agent-platform' : 'developer-api')) as 'agent-platform' | 'developer-api';
-    const imageModel = process.env.GEMINI_IMAGE_MODEL ?? 'gemini-3.1-flash-lite-image';
+    const imageModel = process.env.GEMINI_IMAGE_MODEL || 'gemini-nano-banana-3';
     return {
       provider,
       project: process.env.GOOGLE_CLOUD_PROJECT ?? '',
@@ -66,13 +66,13 @@ export const config = {
       apiKey: process.env.GEMINI_API_KEY ?? '',
       textModel: process.env.GEMINI_TEXT_MODEL ?? 'gemini-3.8-flash',
       ttsModel: process.env.GEMINI_TTS_MODEL ?? 'gemini-3.8-flash-tts',
-      /** Nano Banana 2 Lite: rẻ hơn, chỉ vẽ tối đa 1K; dùng cho hình minh hoạ, dáng và mảnh nhép miệng */
+      /** Nano Banana 3 cho mọi ảnh của ứng dụng; hình minh hoạ vẽ 1K */
       imageModel,
       /**
-       * Ảnh vẽ một lần rồi dùng lại từ thư viện (thiết kế nhân vật, bối cảnh): dùng Nano Banana 2 bản thường, vẽ 2K
-       * cho chi tiết và đường nét đẹp hơn. Đặt bằng GEMINI_IMAGE_MODEL để mọi ảnh dùng chung một model.
+       * Ảnh vẽ một lần rồi dùng lại từ thư viện (thiết kế nhân vật, bối cảnh) vẽ 2K. Mặc định cùng model với
+       * imageModel; đặt GEMINI_IMAGE_HQ_MODEL chỉ khi muốn tách riêng model cho nhóm ảnh này.
        */
-      imageModelHq: process.env.GEMINI_IMAGE_HQ_MODEL || 'gemini-3.1-flash-image',
+      imageModelHq: process.env.GEMINI_IMAGE_HQ_MODEL || imageModel,
       /** Lyria 3.x chỉ có trên Developer API: Agent Platform dùng key phụ cho nhạc, không có key thì dùng musicFallback */
       musicModel: process.env.GEMINI_MUSIC_MODEL || 'lyria-3.5',
       /** Agent Platform chỉ có lyria-002 (bản nhạc ~30 giây, video phát lặp) */

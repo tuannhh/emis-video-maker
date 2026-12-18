@@ -37,7 +37,7 @@ if [ "${SKIP_BUILD:-}" != "1" ]; then
 fi
 
 # Giá USD / 1 triệu token (bảng giá Standard, ai.google.dev) để báo cáo chi phí
-DEFAULT_PRICING='{"gemini-3.8-flash":{"input":0.75,"output":3.75},"gemini-3.1-flash-lite-image":{"input":0.25,"output":1.5,"output_image":30},"gemini-3.1-flash-image":{"input":0.5,"output":3,"output_image":60},"gemini-3.8-flash-tts":{"input":0.5,"output":9,"output_audio":9},"lyria-002":{"request":0.06,"input":0,"output":0},"lyria-3.5":{"request":0.08,"input":0,"output":0}}'
+DEFAULT_PRICING='{"gemini-3.8-flash":{"input":0.75,"output":3.75},"gemini-nano-banana-3":{"input":1.5,"output":7.5,"output_image":30},"gemini-3.1-flash-lite-image":{"input":0.25,"output":1.5,"output_image":30},"gemini-3.1-flash-image":{"input":0.5,"output":3,"output_image":60},"gemini-3.8-flash-tts":{"input":0.5,"output":9,"output_audio":9},"lyria-002":{"request":0.06,"input":0,"output":0},"lyria-3.5":{"request":0.08,"input":0,"output":0}}'
 PRICING="${GEMINI_PRICING:-$DEFAULT_PRICING}"
 
 # Biến môi trường chung (không bí mật). GEMINI_PRICING có dấu phẩy nên dùng file YAML.

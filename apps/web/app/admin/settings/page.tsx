@@ -73,8 +73,12 @@ function Settings() {
             <dd>{settings.platform.account ? <code>{settings.platform.account}</code> : 'Service account của máy chủ'}</dd>
             <dt>Model vẽ ảnh</dt>
             <dd>
-              <code>{settings.platform.imageModel}</code> (hình minh hoạ) · <code>{settings.platform.imageModelHq}</code> (nhân vật,
-              bối cảnh)
+              <code>{settings.platform.imageModel}</code>
+              {settings.platform.imageModelHq !== settings.platform.imageModel ? (
+                <>
+                  {' '}(hình minh hoạ) · <code>{settings.platform.imageModelHq}</code> (nhân vật, bối cảnh)
+                </>
+              ) : null}
             </dd>
             <dt>Nhạc nền</dt>
             <dd>
