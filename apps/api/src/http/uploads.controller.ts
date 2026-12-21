@@ -1,7 +1,7 @@
 import { BadRequestException, Body, Controller, Get, Inject, Post, Query, Req } from '@nestjs/common';
 import type { Request } from 'express';
 import { z } from 'zod';
-import { UPLOAD_KINDS, VOICE_IDS, type UploadKind } from '@edu/shared';
+import { TOPIC_MAX_LENGTH, UPLOAD_KINDS, VOICE_IDS, type UploadKind } from '@edu/shared';
 import { UploadsService } from '../core/uploads.service.js';
 import { CurrentUser } from './auth.guard.js';
 import type { SessionUser } from './auth.service.js';
@@ -31,7 +31,7 @@ export class UploadsController {
 const SuggestSchema = z.object({
   referenceId: z.string().uuid().optional(),
   draft: z.string().trim().max(1000).optional(),
-  topic: z.string().trim().max(500).optional(),
+  topic: z.string().trim().max(TOPIC_MAX_LENGTH).optional(),
   subject: z.string().trim().max(100).optional(),
   grade: z.string().trim().max(50).optional(),
 });

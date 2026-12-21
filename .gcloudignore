@@ -16,3 +16,5 @@ data/
 .tmp
 .claude
 .deploy-env*
+
+desktop.ini

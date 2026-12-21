@@ -97,8 +97,11 @@ export const MOTION_LEVELS = {
 export type MotionLevel = keyof typeof MOTION_LEVELS;
 export const MOTION_LEVEL_IDS = Object.keys(MOTION_LEVELS) as [MotionLevel, ...MotionLevel[]];
 
+/** Độ dài tối đa của ý tưởng / chủ đề bài học (đủ cho một đoạn mô tả tình huống, ngữ liệu) */
+export const TOPIC_MAX_LENGTH = 3000;
+
 export const LessonIdeaSchema = z.object({
-  topic: z.string().min(3).max(500),
+  topic: z.string().min(3).max(TOPIC_MAX_LENGTH),
   subject: z.string().min(1).max(100),
   grade: z.string().min(1).max(50),
   durationSec: z.number().int().min(30).max(300),

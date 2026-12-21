@@ -10,6 +10,7 @@ import {
   MAX_CHOSEN_BACKGROUNDS,
   MAX_CHOSEN_CHARACTERS,
   SUBJECTS,
+  TOPIC_MAX_LENGTH,
   VOICES,
   type ArtStyle,
   type MotionLevel,
@@ -142,12 +143,15 @@ export default function NewLessonPage() {
               <textarea
                 required
                 minLength={3}
-                maxLength={500}
-                rows={3}
+                maxLength={TOPIC_MAX_LENGTH}
+                rows={topic.length > 300 ? 8 : 3}
                 value={topic}
                 onChange={(e) => setTopic(e.target.value)}
                 placeholder="Ví dụ: Làm quen với số 0 qua tình huống giỏ trái cây đã ăn hết ở nhà bếp"
               />
+              <span className="muted small" style={{ textAlign: "right", fontWeight: 400, margin: "4px 0 0" }}>
+                {topic.length.toLocaleString("vi-VN")}/{TOPIC_MAX_LENGTH.toLocaleString("vi-VN")} ký tự
+              </span>
             </label>
             <div className="row">
               <label className="field">

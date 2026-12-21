@@ -692,7 +692,7 @@ function IdeaCard({ lesson }: { lesson: LessonView }) {
   return (
     <div className="card">
       <h2 style={{ marginBottom: 10 }}>Ý tưởng ban đầu</h2>
-      <p style={{ margin: 0 }}>{idea.topic}</p>
+      <p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{idea.topic}</p>
       {idea.notes ? <p className="muted small">{idea.notes}</p> : null}
       {materials.length ? (
         <div className="idea-extra">

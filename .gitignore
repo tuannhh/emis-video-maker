@@ -9,3 +9,6 @@ data/
 .tmp
 *.tsbuildinfo
 .deploy-env*
+
+# File hệ thống Windows / Google Drive
+desktop.ini
