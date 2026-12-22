@@ -1,11 +1,25 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { Highlight } from '@/components/LessonSearch';
 import { StatusBadge } from '@/components/StatusBadge';
 import { api, formatTime, formatTokens, STATUS_META, type LessonView } from '@/lib/api';
+import { searchLessons } from '@/lib/search';
 
 export default function HomePage() {
+  // useSearchParams (?q=) cần Suspense để phần còn lại của trang vẫn được dựng sẵn
+  return (
+    <Suspense fallback={<main className="page"><div className="empty">Đang tải...</div></main>}>
+      <Lessons />
+    </Suspense>
+  );
+}
+
+function Lessons() {
+  const router = useRouter();
+  const query = (useSearchParams().get('q') ?? '').trim();
   const [lessons, setLessons] = useState<LessonView[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -18,6 +32,11 @@ export default function HomePage() {
     const t = setInterval(load, 5000);
     return () => clearInterval(t);
   }, [load]);
+
+  const shown = useMemo(
+    () => (lessons && query ? searchLessons(lessons, query).map((h) => h.lesson) : lessons),
+    [lessons, query],
+  );
 
   return (
     <main className="page">
@@ -35,21 +54,33 @@ export default function HomePage() {
             </Link>
           </div>
           {error ? <div className="alert alert-error">{error}</div> : null}
-          {lessons === null ? (
+          {query && shown ? (
+            <div className="search-summary">
+              <span>
+                {shown.length ? `${shown.length} phim khớp` : 'Không có phim nào khớp'} “<strong>{query}</strong>”
+              </span>
+              <button type="button" className="btn btn-sm" onClick={() => router.replace('/')}>
+                Xoá tìm kiếm
+              </button>
+            </div>
+          ) : null}
+          {lessons === null || shown === null ? (
             <div className="empty">Đang tải...</div>
           ) : lessons.length === 0 ? (
             <div className="card empty">
               Chưa có bài học nào. <Link href="/new">Tạo bài học đầu tiên</Link>.
             </div>
+          ) : shown.length === 0 ? (
+            <div className="card empty">Thử từ khoá khác, ngắn hơn hoặc bỏ bớt từ.</div>
           ) : (
             <div className="lesson-list">
-              {lessons.map((l) => (
+              {shown.map((l) => (
                 <Link key={l.id} href={l.path} className="lesson-card">
                   <div className="thumb">
                     {l.urls?.thumbnail ? <img src={l.urls.thumbnail} alt="" /> : <span>{STATUS_META[l.status].label}</span>}
                   </div>
                   <div className="lesson-card-body">
-                    <h3>{l.title}</h3>
+                    <h3>{query ? <Highlight text={l.title} query={query} /> : l.title}</h3>
                     <div className="actions" style={{ justifyContent: 'space-between' }}>
                       <StatusBadge status={l.status} />
                       <span className="muted small">

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
+import { SearchFab, TopSearch } from './LessonSearch';
 import { useSession } from './Session';
 
 export function Nav() {
@@ -32,7 +33,9 @@ export function Nav() {
           </Link>
         ))}
       </nav>
+      <TopSearch />
       <UserMenu name={user.name} email={user.email} role={user.role} />
+      <SearchFab />
     </>
   );
 }
