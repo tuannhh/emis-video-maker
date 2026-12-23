@@ -108,8 +108,21 @@ export class LessonsRepo {
     );
   }
 
-  async delete(id: string) {
-    await this.db.query('delete from lessons where id = $1', [id]);
+  /** Xoá bài, đồng thời lưu lại tên bài, người tạo và người xoá để báo cáo chi phí vẫn hiện bài này (một câu lệnh, nguyên tử) */
+  async delete(id: string, deletedBy: string | null) {
+    await this.db.query(
+      `with snapshot as (
+         insert into deleted_lessons (id, title, code, subject, grade, created_by, creator_name, created_at, deleted_by, deleted_by_name)
+         select l.id, l.title, l.code, l.idea->>'subject', l.idea->>'grade', l.created_by, u.name, l.created_at,
+                $2::uuid, (select name from users where id = $2::uuid)
+           from lessons l left join users u on u.id = l.created_by
+          where l.id = $1
+         on conflict (id) do nothing
+         returning id
+       )
+       delete from lessons where id = $1`,
+      [id, deletedBy],
+    );
   }
 
   async addEvent(lessonId: string, type: string, message: string) {

@@ -57,10 +57,11 @@ alter table lessons add column if not exists script_previous jsonb;
 update lessons set code = substr(md5(random()::text || id::text), 1, 6) where code is null;
 create unique index if not exists lessons_code_idx on lessons (code);
 
--- Token Gemini đã dùng, để tính chi phí. Xoá bài học vẫn giữ lại số liệu (lesson_id = null).
+-- Token Gemini đã dùng, để tính chi phí. Xoá bài học vẫn giữ nguyên lesson_id (không khoá ngoại) để báo cáo vẫn tách
+-- được từng bài đã xoá; thông tin bài đã xoá nằm ở deleted_lessons. Số liệu cũ trước khi có bảng này: lesson_id = null.
 create table if not exists gemini_usage (
   id bigserial primary key,
-  lesson_id uuid references lessons(id) on delete set null,
+  lesson_id uuid,
   step text not null default 'other',
   label text not null,
   model text not null,
@@ -74,6 +75,22 @@ create table if not exists gemini_usage (
   created_at timestamptz not null default now()
 );
 create index if not exists gemini_usage_lesson_idx on gemini_usage (lesson_id);
+alter table gemini_usage drop constraint if exists gemini_usage_lesson_id_fkey;
+
+-- Bản ghi bài học đã xoá (cho báo cáo chi phí: tên bài, người tạo, ai xoá, khi nào)
+create table if not exists deleted_lessons (
+  id uuid primary key,
+  title text not null,
+  code text,
+  subject text,
+  grade text,
+  created_by uuid,
+  creator_name text,
+  created_at timestamptz,
+  deleted_at timestamptz not null default now(),
+  deleted_by uuid,
+  deleted_by_name text
+);
 
 -- Tài khoản. session_version tăng khi đổi mật khẩu / khoá tài khoản để đăng xuất mọi phiên cũ.
 create table if not exists users (

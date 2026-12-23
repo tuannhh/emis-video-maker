@@ -55,12 +55,15 @@ function detail(list: GeminiUsageMetadata['promptTokensDetails']) {
 }
 
 export interface LessonUsage {
-  /** null = các bài đã bị xoá */
+  /** null = số liệu cũ của các bài đã xoá trước khi có bảng deleted_lessons (không còn biết là bài nào) */
   lessonId: string | null;
   title: string | null;
   code: string | null;
   creatorId: string | null;
   creatorName: string | null;
+  /** Bài đã bị xoá: thời điểm và người xoá */
+  deletedAt: string | null;
+  deletedByName: string | null;
   calls: number;
   totalTokens: number;
   costUsd: number | null;
@@ -208,17 +211,21 @@ export class UsageService {
     };
   }
 
-  /** Chi phí từng bài (kể cả bài đã xoá, gộp vào một dòng), kèm người tạo — cho trang báo cáo */
+  /** Chi phí từng bài (kể cả từng bài đã xoá), kèm người tạo và người xoá — cho trang báo cáo */
   async byLesson(): Promise<LessonUsage[]> {
     const rows = await this.db.query(
       `select g.lesson_id, g.model, count(*)::int as calls, sum(g.output_tokens)::bigint as output,
               sum(g.thoughts_tokens)::bigint as thoughts, sum(g.total_tokens)::bigint as total,
               jsonb_agg(g.input_detail) as inputs, jsonb_agg(g.output_detail) as outputs,
-              max(g.created_at) as last_at, min(l.title) as title, min(l.code) as code,
-              min(u.name) as creator, min(l.created_by::text) as creator_id
+              max(g.created_at) as last_at,
+              min(coalesce(l.title, d.title)) as title, min(coalesce(l.code, d.code)) as code,
+              min(coalesce(u.name, d.creator_name)) as creator,
+              min(coalesce(l.created_by, d.created_by)::text) as creator_id,
+              min(d.deleted_at) as deleted_at, min(d.deleted_by_name) as deleted_by_name
          from gemini_usage g
          left join lessons l on l.id = g.lesson_id
-         left join users u on u.id = l.created_by
+         left join deleted_lessons d on d.id = g.lesson_id and l.id is null
+         left join users u on u.id = coalesce(l.created_by, d.created_by)
         group by g.lesson_id, g.model`,
     );
     const out = new Map<string, LessonUsage>();
@@ -235,6 +242,8 @@ export class UsageService {
         code: r.code,
         creatorId: r.creator_id,
         creatorName: r.creator,
+        deletedAt: r.deleted_at ? r.deleted_at.toISOString() : null,
+        deletedByName: r.deleted_by_name,
         calls: 0,
         totalTokens: 0,
         costUsd: 0 as number | null,

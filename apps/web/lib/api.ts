@@ -30,6 +30,9 @@ export interface LessonUsage {
   code: string | null;
   creatorId: string | null;
   creatorName: string | null;
+  /** Bài đã bị xoá: thời điểm và người xoá */
+  deletedAt: string | null;
+  deletedByName: string | null;
   calls: number;
   totalTokens: number;
   costUsd: number | null;

@@ -32,12 +32,13 @@ function Report() {
   }, []);
 
   const byMember = useMemo(() => {
-    const m = new Map<string, { name: string; lessons: number; tokens: number; costUsd: number | null }>();
+    const m = new Map<string, { name: string; lessons: number; deleted: number; tokens: number; costUsd: number | null }>();
     for (const l of lessons ?? []) {
-      const key = l.lessonId === null ? '(deleted)' : (l.creatorId ?? '(none)');
-      const name = l.lessonId === null ? 'Bài đã xoá' : (l.creatorName ?? 'Không rõ người tạo');
-      const e = m.get(key) ?? { name, lessons: 0, tokens: 0, costUsd: 0 as number | null };
+      const key = l.lessonId === null ? '(legacy-deleted)' : (l.creatorId ?? '(none)');
+      const name = l.lessonId === null ? 'Bài đã xoá trước đây (không rõ người tạo)' : (l.creatorName ?? 'Không rõ người tạo');
+      const e = m.get(key) ?? { name, lessons: 0, deleted: 0, tokens: 0, costUsd: 0 as number | null };
       e.lessons += l.lessonId ? 1 : 0;
+      e.deleted += l.lessonId && l.deletedAt ? 1 : 0;
       e.tokens += l.totalTokens;
       e.costUsd = e.costUsd === null || l.costUsd === null ? null : e.costUsd + l.costUsd;
       m.set(key, e);
@@ -45,7 +46,9 @@ function Report() {
     return [...m.values()].sort((a, b) => (b.costUsd ?? 0) - (a.costUsd ?? 0));
   }, [lessons]);
 
+  // Mọi bài đã tạo, kể cả bài đã xoá (đã tốn chi phí); trừ khoản gộp cũ không còn biết là bài nào
   const real = (lessons ?? []).filter((l) => l.lessonId);
+  const deletedCount = real.filter((l) => l.deletedAt).length;
   const avg = real.length ? (sumCost(real) ?? 0) / real.length : null;
 
   return (
@@ -75,6 +78,7 @@ function Report() {
             <div className="card stat">
               <span className="muted small">Số bài học</span>
               <strong>{real.length}</strong>
+              {deletedCount ? <span className="muted small">gồm {deletedCount} bài đã xoá</span> : null}
             </div>
             <div className="card stat">
               <span className="muted small">Trung bình mỗi bài</span>
@@ -104,10 +108,24 @@ function Report() {
                   </thead>
                   <tbody>
                     {lessons.map((l) => (
-                      <tr key={l.lessonId ?? 'deleted'}>
+                      <tr key={l.lessonId ?? 'legacy-deleted'} className={l.deletedAt || !l.lessonId ? 'row-deleted' : undefined}>
                         <td>
-                          {l.lessonId ? <strong>{l.title}</strong> : <span className="muted">Các bài đã xoá</span>}
-                          <div className="muted small">Lần gọi AI gần nhất {formatTime(l.lastAt)}</div>
+                          {l.lessonId ? (
+                            <>
+                              <strong>{l.title ?? 'Bài không rõ tên'}</strong>
+                              {l.deletedAt ? (
+                                <span className="badge badge-err" style={{ marginLeft: 8 }}>
+                                  Đã xoá
+                                </span>
+                              ) : null}
+                            </>
+                          ) : (
+                            <span className="muted">Các bài đã xoá trước khi báo cáo ghi lại tên bài</span>
+                          )}
+                          <div className="muted small">
+                            Lần gọi AI gần nhất {formatTime(l.lastAt)}
+                            {l.deletedAt ? ` · Xoá lúc ${formatTime(l.deletedAt)}${l.deletedByName ? ` bởi ${l.deletedByName}` : ''}` : ''}
+                          </div>
                         </td>
                         <td className="small">{l.lessonId ? (l.creatorName ?? '—') : '—'}</td>
                         <td className="num">{formatTokens(l.totalTokens)}</td>
@@ -127,7 +145,11 @@ function Report() {
                       <tr key={m.name}>
                         <td>
                           {m.name}
-                          {m.lessons ? <div className="muted small">{m.lessons} bài</div> : null}
+                          {m.lessons ? (
+                            <div className="muted small">
+                              {m.lessons} bài{m.deleted ? `, ${m.deleted} đã xoá` : ''}
+                            </div>
+                          ) : null}
                         </td>
                         <td className="num">{formatUsd(m.costUsd)}</td>
                       </tr>

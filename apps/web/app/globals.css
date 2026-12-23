@@ -1711,3 +1711,6 @@ label.field > span.field-label-row {
   background: var(--primary-soft);
   font-size: 14px;
 }
+.data-table tr.row-deleted td {
+  background: #fdf6f6;
+}

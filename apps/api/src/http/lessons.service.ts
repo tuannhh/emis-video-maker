@@ -135,7 +135,7 @@ export class LessonsService {
     if (lesson.status === 'producing' || lesson.status === 'generating_script') {
       throw new ConflictException('Bài học đang được xử lý, không thể xoá lúc này');
     }
-    await this.repo.delete(id);
+    await this.repo.delete(id, user.id);
     await this.storage.removePrefix(`lessons/${id}`);
   }
 
