@@ -19,6 +19,11 @@ export const config = {
   port: Number(process.env.API_PORT ?? 4100),
   webOrigin: process.env.WEB_ORIGIN ?? 'http://localhost:3100',
   databaseUrl: required('DATABASE_URL'),
+  /**
+   * Số kết nối Postgres tối đa mỗi tiến trình. Cloud SQL nhỏ (db-f1-micro) chỉ có ~25 kết nối cho cả API và mọi lần
+   * worker chạy song song, nên worker (Cloud Run Job) đặt DB_POOL_MAX=2.
+   */
+  dbPoolMax: Math.max(1, Number(process.env.DB_POOL_MAX ?? 5)),
   redis: { host: redisUrl.hostname, port: Number(redisUrl.port || 6379) },
   storageDir: path.resolve(process.env.STORAGE_DIR ?? './data/storage'),
   /** Gốc URL trình duyệt dùng để tải file; để trống = cùng origin với web (Next.js proxy /files) */

@@ -114,8 +114,8 @@ function Report() {
                             <>
                               <strong>{l.title ?? 'Bài không rõ tên'}</strong>
                               {l.deletedAt ? (
-                                <span className="badge badge-err" style={{ marginLeft: 8 }}>
-                                  Đã xoá
+                                <span className={`badge ${l.purged ? 'badge-err' : 'badge-warn'}`} style={{ marginLeft: 8 }}>
+                                  {l.purged ? 'Đã xoá' : 'Trong thùng rác'}
                                 </span>
                               ) : null}
                             </>
@@ -124,7 +124,9 @@ function Report() {
                           )}
                           <div className="muted small">
                             Lần gọi AI gần nhất {formatTime(l.lastAt)}
-                            {l.deletedAt ? ` · Xoá lúc ${formatTime(l.deletedAt)}${l.deletedByName ? ` bởi ${l.deletedByName}` : ''}` : ''}
+                            {l.deletedAt
+                              ? ` · ${l.purged ? 'Xoá' : 'Chuyển vào thùng rác'} lúc ${formatTime(l.deletedAt)}${l.deletedByName ? ` bởi ${l.deletedByName}` : ''}`
+                              : ''}
                           </div>
                         </td>
                         <td className="small">{l.lessonId ? (l.creatorName ?? '—') : '—'}</td>

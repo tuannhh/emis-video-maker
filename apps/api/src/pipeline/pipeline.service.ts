@@ -24,6 +24,13 @@ const WEIGHTS: Record<ProductionStep, [number, number]> = {
   qa: [92, 100],
 };
 
+/** Bài đã chuyển vào thùng rác trong lúc đang xử lý */
+class TrashedError extends Error {
+  constructor() {
+    super('Bài học đã chuyển vào thùng rác, dừng xử lý');
+  }
+}
+
 @Injectable()
 export class PipelineService {
   private readonly logger = new Logger(PipelineService.name);
@@ -121,6 +128,8 @@ export class PipelineService {
 
     let current: ProductionStep = 'storyboard';
     const enter = async (step: ProductionStep) => {
+      // Bài bị chuyển vào thùng rác giữa chừng: dừng, không tốn thêm tiền gọi AI
+      if ((await this.lessons.get(lessonId))?.deletedAt) throw new TrashedError();
       current = step;
       ctx.step = step;
       await this.lessons.update(lessonId, { step, progress: WEIGHTS[step][0] });
@@ -256,10 +265,16 @@ export class PipelineService {
   private async mustGet(id: string) {
     const lesson = await this.lessons.get(id);
     if (!lesson) throw new Error(`Không tìm thấy bài học ${id}`);
+    if (lesson.deletedAt) throw new TrashedError();
     return lesson;
   }
 
   private async fail(lessonId: string, step: ProductionStep | 'script', err: unknown) {
+    if (err instanceof TrashedError) {
+      this.logger.log(`Bài ${lessonId} đã chuyển vào thùng rác, dừng xử lý`);
+      await this.lessons.update(lessonId, { status: 'failed', step, error: err.message });
+      return;
+    }
     const message = err instanceof Error ? err.message : String(err);
     this.logger.error(`Bài ${lessonId} lỗi ở bước ${step}: ${message}`, err instanceof Error ? err.stack : undefined);
     await this.lessons.update(lessonId, { status: 'failed', step, error: message });

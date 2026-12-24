@@ -49,6 +49,12 @@ export class LessonsController {
     return lessons.map((l) => ({ ...this.service.withUrls(l), ...(admin ? { tokens: tokens[l.id] ?? 0 } : {}) }));
   }
 
+  /** Bài trong thùng rác (tự xoá vĩnh viễn sau TRASH_DAYS ngày) */
+  @Get('trash')
+  async trash() {
+    return (await this.service.listTrash()).map((l) => this.service.withUrls(l));
+  }
+
   /** Tìm bài theo mã 6 ký tự ở cuối URL /{môn}/{lớp}/{tên-bài}/{mã} */
   @Get('by-code/:code')
   async byCode(@Param('code') code: string) {
@@ -126,9 +132,23 @@ export class LessonsController {
     await this.service.retry(id);
   }
 
+  /** Chuyển vào thùng rác */
   @Delete(':id')
   @HttpCode(204)
   async delete(@CurrentUser() user: SessionUser, @Param('id', ParseUUIDPipe) id: string) {
     await this.service.delete(id, user);
+  }
+
+  @Post(':id/restore')
+  @HttpCode(204)
+  async restore(@CurrentUser() user: SessionUser, @Param('id', ParseUUIDPipe) id: string) {
+    await this.service.restore(id, user);
+  }
+
+  /** Xoá vĩnh viễn ngay (chỉ bài đang ở thùng rác) */
+  @Delete(':id/permanent')
+  @HttpCode(204)
+  async purge(@CurrentUser() user: SessionUser, @Param('id', ParseUUIDPipe) id: string) {
+    await this.service.purge(id, user);
   }
 }

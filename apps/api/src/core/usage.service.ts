@@ -62,8 +62,11 @@ export interface LessonUsage {
   creatorId: string | null;
   creatorName: string | null;
   /** Bài đã bị xoá: thời điểm và người xoá */
+  /** Thời điểm chuyển vào thùng rác và người chuyển (null = bài đang dùng) */
   deletedAt: string | null;
   deletedByName: string | null;
+  /** Đã xoá vĩnh viễn (hết hạn thùng rác hoặc bấm xoá vĩnh viễn); false = còn trong thùng rác, khôi phục được */
+  purged: boolean;
   calls: number;
   totalTokens: number;
   costUsd: number | null;
@@ -221,11 +224,13 @@ export class UsageService {
               min(coalesce(l.title, d.title)) as title, min(coalesce(l.code, d.code)) as code,
               min(coalesce(u.name, d.creator_name)) as creator,
               min(coalesce(l.created_by, d.created_by)::text) as creator_id,
-              min(d.deleted_at) as deleted_at, min(d.deleted_by_name) as deleted_by_name
+              min(coalesce(l.deleted_at, d.deleted_at)) as deleted_at, min(coalesce(du.name, d.deleted_by_name)) as deleted_by_name,
+              bool_or(d.id is not null) as purged
          from gemini_usage g
          left join lessons l on l.id = g.lesson_id
          left join deleted_lessons d on d.id = g.lesson_id and l.id is null
          left join users u on u.id = coalesce(l.created_by, d.created_by)
+         left join users du on du.id = l.deleted_by
         group by g.lesson_id, g.model`,
     );
     const out = new Map<string, LessonUsage>();
@@ -244,6 +249,7 @@ export class UsageService {
         creatorName: r.creator,
         deletedAt: r.deleted_at ? r.deleted_at.toISOString() : null,
         deletedByName: r.deleted_by_name,
+        purged: !!r.purged,
         calls: 0,
         totalTokens: 0,
         costUsd: 0 as number | null,

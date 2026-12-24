@@ -78,6 +78,11 @@ create index if not exists gemini_usage_lesson_idx on gemini_usage (lesson_id);
 alter table gemini_usage drop constraint if exists gemini_usage_lesson_id_fkey;
 
 -- Bản ghi bài học đã xoá (cho báo cáo chi phí: tên bài, người tạo, ai xoá, khi nào)
+-- Thùng rác: bài có deleted_at nằm trong thùng rác, tự xoá vĩnh viễn sau TRASH_DAYS ngày
+alter table lessons add column if not exists deleted_at timestamptz;
+alter table lessons add column if not exists deleted_by uuid references users(id) on delete set null;
+create index if not exists lessons_deleted_idx on lessons (deleted_at) where deleted_at is not null;
+
 create table if not exists deleted_lessons (
   id uuid primary key,
   title text not null,
@@ -91,6 +96,8 @@ create table if not exists deleted_lessons (
   deleted_by uuid,
   deleted_by_name text
 );
+-- Thời điểm xoá vĩnh viễn (deleted_at = lúc chuyển vào thùng rác); bản ghi cũ trước khi có thùng rác để trống
+alter table deleted_lessons add column if not exists purged_at timestamptz;
 
 -- Tài khoản. session_version tăng khi đổi mật khẩu / khoá tài khoản để đăng xuất mọi phiên cũ.
 create table if not exists users (
@@ -128,10 +135,17 @@ create table if not exists uploads (
 );
 `;
 
+/** Postgres từ chối vì đã hết kết nối (too_many_connections / chỉ còn chỗ cho superuser) */
+function isConnectionLimit(err: unknown) {
+  const e = err as { code?: string; message?: string };
+  return e?.code === '53300' || /remaining connection slots|too many clients|too many connections/i.test(e?.message ?? '');
+}
+
 @Injectable()
 export class DbService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(DbService.name);
-  readonly pool = new pg.Pool({ connectionString: config.databaseUrl, max: 10 });
+  // Trả kết nối rảnh sớm để nhường chỗ cho tiến trình khác (Cloud SQL nhỏ chỉ có ~25 kết nối)
+  readonly pool = new pg.Pool({ connectionString: config.databaseUrl, max: config.dbPoolMax, idleTimeoutMillis: 10_000 });
 
   private migration: Promise<void> | null = null;
 
@@ -147,7 +161,7 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
 
   private async migrate() {
     // Nhiều tiến trình (api, worker, job) có thể cùng khởi động: khoá để migrate một lần
-    const client = await this.pool.connect();
+    const client = await this.connect();
     try {
       await client.query('select pg_advisory_lock(7342001)');
       await client.query(MIGRATION);
@@ -158,13 +172,35 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
     this.logger.log('Database sẵn sàng');
   }
 
+  /** Lấy một kết nối, chờ và thử lại khi database hết chỗ kết nối */
+  private async connect() {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await this.pool.connect();
+      } catch (err) {
+        if (!isConnectionLimit(err) || attempt >= 8) throw err;
+        await new Promise((r) => setTimeout(r, Math.min(15_000, 1000 * 2 ** attempt)));
+      }
+    }
+  }
+
   async onModuleDestroy() {
     await this.pool.end();
   }
 
   async query<T extends pg.QueryResultRow = any>(text: string, params: unknown[] = []) {
-    const res = await this.pool.query<T>(text, params);
-    return res.rows;
+    // Database hết chỗ kết nối (nhiều video sản xuất cùng lúc): chờ rồi thử lại thay vì bỏ dở bài giữa chừng
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const res = await this.pool.query<T>(text, params);
+        return res.rows;
+      } catch (err) {
+        if (!isConnectionLimit(err) || attempt >= 8) throw err;
+        const wait = Math.min(15_000, 1000 * 2 ** attempt) * (0.7 + Math.random() * 0.6);
+        this.logger.warn(`Database hết chỗ kết nối, thử lại sau ${Math.round(wait / 1000)}s`);
+        await new Promise((r) => setTimeout(r, wait));
+      }
+    }
   }
 
   async one<T extends pg.QueryResultRow = any>(text: string, params: unknown[] = []) {

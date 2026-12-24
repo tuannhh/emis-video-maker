@@ -25,8 +25,10 @@ const COLUMNS: Record<string, string> = {
   feedback: 'feedback',
   audio: 'audio',
 };
-/** Kèm tên người tạo bài */
-const SELECT = 'select l.*, u.name as creator_name from lessons l left join users u on u.id = l.created_by';
+/** Kèm tên người tạo bài và người chuyển bài vào thùng rác */
+const SELECT =
+  'select l.*, u.name as creator_name, du.name as deleted_by_name from lessons l ' +
+  'left join users u on u.id = l.created_by left join users du on du.id = l.deleted_by';
 
 const JSON_COLUMNS = new Set(['script', 'scriptPrevious', 'storyboard', 'output', 'qa', 'audio']);
 
@@ -50,6 +52,8 @@ function toLesson(r: any): Lesson {
     audio: AudioSettingsSchema.parse(r.audio ?? r.idea?.audio ?? {}),
     createdBy: r.created_by ?? null,
     creatorName: r.creator_name ?? null,
+    deletedAt: r.deleted_at ? r.deleted_at.toISOString() : null,
+    deletedByName: r.deleted_by_name ?? null,
     createdAt: r.created_at.toISOString(),
     updatedAt: r.updated_at.toISOString(),
   };
@@ -86,9 +90,46 @@ export class LessonsRepo {
     return row ? toLesson(row) : null;
   }
 
+  /** Bài đang dùng (không gồm thùng rác) */
   async list(): Promise<Lesson[]> {
-    const rows = await this.db.query(`${SELECT} order by l.created_at desc limit 200`);
+    const rows = await this.db.query(`${SELECT} where l.deleted_at is null order by l.created_at desc limit 200`);
     return rows.map(toLesson);
+  }
+
+  /** Bài trong thùng rác, mới chuyển vào trước */
+  async listTrash(): Promise<Lesson[]> {
+    const rows = await this.db.query(`${SELECT} where l.deleted_at is not null order by l.deleted_at desc`);
+    return rows.map(toLesson);
+  }
+
+  async moveToTrash(id: string, userId: string) {
+    await this.db.query('update lessons set deleted_at = now(), deleted_by = $2 where id = $1 and deleted_at is null', [id, userId]);
+  }
+
+  async restore(id: string) {
+    await this.db.query('update lessons set deleted_at = null, deleted_by = null, updated_at = now() where id = $1', [id]);
+  }
+
+  /** Bài đã nằm trong thùng rác quá số ngày cho phép */
+  async expiredTrash(days: number): Promise<string[]> {
+    const rows = await this.db.query(`select id from lessons where deleted_at < now() - make_interval(days => $1)`, [days]);
+    return rows.map((r) => r.id);
+  }
+
+  /**
+   * Bài kẹt ở "đang xử lý" quá lâu (tiến trình worker đã chết mà không kịp ghi lỗi, ví dụ database hết kết nối):
+   * chuyển sang lỗi để người dùng bấm Chạy lại hoặc xoá. Worker Cloud Run bị dừng sau 60 phút nên quá `minutes` phút
+   * không cập nhật là chắc chắn đã dừng.
+   */
+  async failStale(minutes: number): Promise<{ id: string; status: string }[]> {
+    return this.db.query(
+      `update lessons set status = 'failed',
+              error = 'Tiến trình xử lý bị dừng giữa chừng (mất kết nối database hoặc quá thời gian). Bấm "Chạy lại" để tiếp tục.',
+              updated_at = now()
+        where status in ('producing', 'generating_script') and updated_at < now() - make_interval(mins => $1)
+        returning id, status`,
+      [minutes],
+    );
   }
 
   async update(id: string, patch: Partial<Omit<Lesson, 'id' | 'idea' | 'createdAt' | 'updatedAt'>>) {
@@ -108,13 +149,18 @@ export class LessonsRepo {
     );
   }
 
-  /** Xoá bài, đồng thời lưu lại tên bài, người tạo và người xoá để báo cáo chi phí vẫn hiện bài này (một câu lệnh, nguyên tử) */
+  /**
+   * Xoá vĩnh viễn, đồng thời lưu lại tên bài, người tạo, người xoá (người chuyển vào thùng rác) để báo cáo chi phí vẫn
+   * hiện bài này (một câu lệnh, nguyên tử). `deletedBy` = người bấm xoá vĩnh viễn, null khi tự xoá hết hạn.
+   */
   async delete(id: string, deletedBy: string | null) {
     await this.db.query(
       `with snapshot as (
-         insert into deleted_lessons (id, title, code, subject, grade, created_by, creator_name, created_at, deleted_by, deleted_by_name)
+         insert into deleted_lessons (id, title, code, subject, grade, created_by, creator_name, created_at,
+                                      deleted_at, deleted_by, deleted_by_name, purged_at)
          select l.id, l.title, l.code, l.idea->>'subject', l.idea->>'grade', l.created_by, u.name, l.created_at,
-                $2::uuid, (select name from users where id = $2::uuid)
+                coalesce(l.deleted_at, now()), coalesce(l.deleted_by, $2::uuid),
+                (select name from users where id = coalesce(l.deleted_by, $2::uuid)), now()
            from lessons l left join users u on u.id = l.created_by
           where l.id = $1
          on conflict (id) do nothing

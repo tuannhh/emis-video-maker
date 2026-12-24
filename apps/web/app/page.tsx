@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { Highlight } from '@/components/LessonSearch';
 import { StatusBadge } from '@/components/StatusBadge';
+import { CardTrashButton, TrashIcon } from '@/components/Trash';
 import { api, formatTime, formatTokens, STATUS_META, type LessonView } from '@/lib/api';
 import { searchLessons } from '@/lib/search';
 
@@ -21,10 +22,12 @@ function Lessons() {
   const router = useRouter();
   const query = (useSearchParams().get('q') ?? '').trim();
   const [lessons, setLessons] = useState<LessonView[] | null>(null);
+  const [trashCount, setTrashCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(() => {
     api.listLessons().then(setLessons).catch((e: Error) => setError(e.message));
+    api.listTrash().then((t) => setTrashCount(t.length)).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -49,9 +52,14 @@ function Lessons() {
                 Bạn đưa ý tưởng, duyệt kịch bản và thành phẩm. Mọi bước còn lại do AI làm.
               </p>
             </div>
-            <Link href="/new" className="btn btn-primary">
-              ＋ Tạo bài học
-            </Link>
+            <div className="actions">
+              <Link href="/trash" className="btn" title="Bài đã xoá, khôi phục được trong 5 ngày">
+                <TrashIcon size={15} /> Thùng rác{trashCount ? ` (${trashCount})` : ''}
+              </Link>
+              <Link href="/new" className="btn btn-primary">
+                ＋ Tạo bài học
+              </Link>
+            </div>
           </div>
           {error ? <div className="alert alert-error">{error}</div> : null}
           {query && shown ? (
@@ -78,6 +86,7 @@ function Lessons() {
                 <Link key={l.id} href={l.path} className="lesson-card">
                   <div className="thumb">
                     {l.urls?.thumbnail ? <img src={l.urls.thumbnail} alt="" /> : <span>{STATUS_META[l.status].label}</span>}
+                    <CardTrashButton lesson={l} onDone={load} />
                   </div>
                   <div className="lesson-card-body">
                     <h3>{query ? <Highlight text={l.title} query={query} /> : l.title}</h3>

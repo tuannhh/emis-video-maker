@@ -59,6 +59,7 @@ GEMINI_PRICING: '$PRICING'
 GEMINI_PROVIDER: agent-platform
 GOOGLE_CLOUD_PROJECT: "$PROJECT"
 GOOGLE_CLOUD_LOCATION: "$GEMINI_LOCATION"
+DB_POOL_MAX: "3"
 EOF
 
 SECRETS="DATABASE_URL=emis-database-url:latest,APP_SECRET=emis-app-secret:latest"
@@ -81,11 +82,17 @@ CLEAR=(--clear-volumes --clear-volume-mounts)
 exists() { gcloud run "$1" describe "$2" --project "$PROJECT" --region "$REGION" >/dev/null 2>&1; }
 
 echo "==> Cloud Run Job: worker sản xuất video (mỗi việc một lần chạy)"
+# Cloud SQL db-f1-micro chỉ có ~25 kết nối cho API và mọi lần worker chạy cùng lúc: mỗi lần chạy giữ tối đa 2
+JOB_ENV_FILE=$(mktemp ./.deploy-env.XXXXXX)
+trap 'rm -f "$ENV_FILE" "$JOB_ENV_FILE"' EXIT
+sed 's/^DB_POOL_MAX: .*/DB_POOL_MAX: "2"/' "$ENV_FILE" >"$JOB_ENV_FILE"
+JOB_COMMON=()
+for a in "${COMMON[@]}"; do [ "$a" = "$ENV_FILE" ] && JOB_COMMON+=("$JOB_ENV_FILE") || JOB_COMMON+=("$a"); done
 JOB_ARGS=(
   --image "$REPO/backend:$TAG" --command node --args dist/job.js
   --cpu 4 --memory 8Gi --task-timeout 3600 --max-retries 0 --tasks 1
   --set-secrets "$SECRETS"
-  "${COMMON[@]}"
+  "${JOB_COMMON[@]}"
 )
 if exists jobs emis-video-worker; then
   gcloud run jobs update emis-video-worker "${JOB_ARGS[@]}" "${CLEAR[@]}" "${VOLUME[@]}"

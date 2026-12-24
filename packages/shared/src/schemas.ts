@@ -413,8 +413,19 @@ export interface Lesson {
   /** Thành viên tạo bài (null = bài tạo trước khi có tài khoản, hoặc người tạo đã bị xoá) */
   createdBy: string | null;
   creatorName: string | null;
+  /** Bài trong thùng rác: thời điểm chuyển vào và người chuyển (null = bài bình thường) */
+  deletedAt: string | null;
+  deletedByName: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+/** Bài trong thùng rác tự xoá vĩnh viễn sau số ngày này */
+export const TRASH_DAYS = 5;
+
+/** Thời điểm bài trong thùng rác bị xoá vĩnh viễn */
+export function trashPurgeAt(deletedAt: string): Date {
+  return new Date(new Date(deletedAt).getTime() + TRASH_DAYS * 24 * 3600_000);
 }
 
 export interface LessonEvent {

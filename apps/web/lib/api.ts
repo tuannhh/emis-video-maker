@@ -33,6 +33,8 @@ export interface LessonUsage {
   /** Bài đã bị xoá: thời điểm và người xoá */
   deletedAt: string | null;
   deletedByName: string | null;
+  /** Đã xoá vĩnh viễn; false = còn trong thùng rác */
+  purged: boolean;
   calls: number;
   totalTokens: number;
   costUsd: number | null;
@@ -136,7 +138,11 @@ export const api = {
   rejectFinal: (id: string, feedback: string, mode: 'script' | 'video') =>
     post(`/api/lessons/${id}/final/reject`, { feedback, mode }),
   retry: (id: string) => post(`/api/lessons/${id}/retry`),
+  /** Chuyển vào thùng rác (tự xoá vĩnh viễn sau TRASH_DAYS ngày) */
   deleteLesson: (id: string) => request<void>(`/api/lessons/${id}`, { method: 'DELETE' }),
+  listTrash: () => request<LessonView[]>('/api/lessons/trash'),
+  restoreLesson: (id: string) => post(`/api/lessons/${id}/restore`),
+  purgeLesson: (id: string) => request<void>(`/api/lessons/${id}/permanent`, { method: 'DELETE' }),
   usage: (id: string) => request<UsageSummary>(`/api/lessons/${id}/usage`),
   totalUsage: () => request<UsageSummary>('/api/usage'),
   updateAudio: (id: string, audio: AudioSettings, rerender: boolean) =>

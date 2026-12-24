@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   PRODUCTION_STEPS,
   STEP_LABELS,
+  trashPurgeAt,
   type LessonEvent,
   type LessonScript,
 } from "@edu/shared";
@@ -12,6 +13,7 @@ import { AudioCard } from "@/components/AudioCard";
 import { ScriptEditor } from "@/components/ScriptEditor";
 import { useSession } from "@/components/Session";
 import { StatusBadge } from "@/components/StatusBadge";
+import { moveToTrash, TrashIcon } from "@/components/Trash";
 import { UsageCard } from "@/components/UsageCard";
 import type { UploadView } from "@edu/shared";
 import {
@@ -49,7 +51,8 @@ export function LessonDetail({
   }, [fetcher]);
 
   const busy =
-    lesson?.status === "generating_script" || lesson?.status === "producing";
+    !lesson?.deletedAt &&
+    (lesson?.status === "generating_script" || lesson?.status === "producing");
   useEffect(() => {
     void load();
   }, [load]);
@@ -71,11 +74,16 @@ export function LessonDetail({
     );
   }
 
+  const canManage = isAdmin || (!!user && lesson.createdBy === user.id);
+
   async function remove() {
-    if (!confirm("Xoá bài học này? Video và kịch bản sẽ mất.")) return;
+    if (await moveToTrash(lesson!)) router.push("/");
+  }
+
+  async function restore() {
     try {
-      await api.deleteLesson(lesson!.id);
-      router.push("/");
+      await api.restoreLesson(lesson!.id);
+      await load();
     } catch (e) {
       alert((e as Error).message);
     }
@@ -98,13 +106,28 @@ export function LessonDetail({
             </span>
           </div>
         </div>
-        {!busy && (isAdmin || (user && lesson.createdBy === user.id)) ? (
+        {canManage && !lesson.deletedAt ? (
           <button className="btn btn-danger btn-sm" onClick={remove}>
-            Xoá bài học
+            <TrashIcon size={15} /> Xoá video
           </button>
         ) : null}
       </div>
       {error ? <div className="alert alert-error">{error}</div> : null}
+      {lesson.deletedAt ? (
+        <div className="alert alert-warn trash-banner">
+          <span>
+            Bài này đang ở thùng rác
+            {lesson.deletedByName ? ` (xoá bởi ${lesson.deletedByName})` : ""}, tự
+            xoá vĩnh viễn lúc{" "}
+            {formatTime(trashPurgeAt(lesson.deletedAt).toISOString())}.
+          </span>
+          {canManage ? (
+            <button className="btn btn-sm" onClick={restore}>
+              Khôi phục
+            </button>
+          ) : null}
+        </div>
+      ) : null}
 
       {lesson.status === "script_review" && lesson.script ? (
         <>
